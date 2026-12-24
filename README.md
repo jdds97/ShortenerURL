@@ -1,64 +1,62 @@
-# ShortenerURL
-https://roadmap.sh/projects/url-shortening-service
-URL shortening service built with Django and Django REST Framework. This project allows you to create short URLs and redirect to the original URLs, keeping a record of accesses.
+# URL shortener
 
-## Features
+A small API that turns a long URL into a six character code, redirects, and counts every visit. Python, Django REST Framework and PostgreSQL. The idea comes from [roadmap.sh](https://roadmap.sh/projects/url-shortening-service).
 
-- ✂️ Shortens long URLs to unique 6-character codes
-- 📊 Tracks the number of accesses to each URL
-- 🚀 REST API for URL management
-- 🔄 Real-time development with hot-reload
-- 🐳 Dockerized for easy deployment
+It's a simple exercise, so I used it to be strict about two things that are easy to get wrong.
 
-## Prerequisites
+**No visit is lost.** The usual way is to read the counter, add one and save it. With 100 visits from 10 threads, that version counted 36. Here the database does the addition, and the test expects 100.
 
-- Docker and Docker Compose
+**No code is given twice.** The app doesn't check if a code is free. It tries to save it, and the unique constraint decides. If the code is taken, it tries another one.
 
-## Installation and Execution
+## Run it
 
-1. Clone the repository:
+You need Docker.
+
 ```bash
-git clone https://github.com/jdds97/ShortenerURL.git
-cd ShortenerURL
+docker compose up
 ```
 
-2. Start the services:
 ```bash
-./start.sh
+curl -X POST localhost:8000/api/shorten/ \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/a/long/path"}'
 ```
 
-This will start:
-- Django backend at `http://localhost:8000`
-- PostgreSQL database
+## API
 
-## Project Structure
+| Request | Result |
+| --- | --- |
+| `POST /api/shorten/` | Creates a code. `400` if it isn't an http or https URL |
+| `GET /api/shorten/<code>/` | Details and number of visits. Doesn't count as a visit |
+| `PUT /api/shorten/<code>/` | Changes the long URL and keeps the code |
+| `DELETE /api/shorten/<code>/` | Deletes it |
+| `GET /<code>/` | Redirects and counts the visit |
 
+## Tests
+
+They need PostgreSQL, because the concurrency test means nothing on SQLite.
+
+```bash
+docker run -d --rm -p 5432:5432 -e POSTGRES_USER=user \
+  -e POSTGRES_PASSWORD=password -e POSTGRES_DB=dbname postgres:17-alpine
+cd backend
+uv sync
+DEBUG=1 uv run python manage.py test
 ```
-ShortenerURL/
-├── backend/           # Django application
-│   ├── api/          # REST API
-│   └── config/       # Project configuration
-├── docker-compose.yml # Service configuration
-└── start.sh          # Startup script
-```
 
-## Usage
+## Not included
 
-### API Endpoints
+There are no users and no rate limit, so anyone who can reach the API can change any link. Add both before you put it on the internet.
 
-- `POST /api/urls/`: Create a short URL
-    ```json
-    {
-        "url": "https://www.example-long-url.com/very/long/path"
-    }
-    ```
+## Settings
 
-- `GET /api/shorten/<shortCode>/`: Get information about a short URL
-
-## Development
-
-The project is configured with hot-reload, so changes to the code will be automatically reflected without needing to restart the services.
+| Variable | Default |
+| --- | --- |
+| `SECRET_KEY` | None. The app doesn't start without it, unless `DEBUG=1` |
+| `DEBUG` | `0` |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | See `config/settings/base.py` |
 
 ## License
 
-[MIT](https://choosealicense.com/licenses/mit/)
+[MIT](LICENSE)
